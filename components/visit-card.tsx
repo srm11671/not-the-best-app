@@ -7,17 +7,22 @@ import { format, parseISO } from "date-fns"
 
 interface VisitCardProps {
   visit: DiningVisit
+  href?: string
+  sharedBy?: string
 }
 
-export function VisitCard({ visit }: VisitCardProps) {
+export function VisitCard({ visit, href, sharedBy }: VisitCardProps) {
   return (
     <Link
-      href={`/visit/${visit.id}`}
+      href={href ?? `/visit/${visit.id}`}
       className="paper-card block rounded-md p-6 transition-transform hover:-translate-y-0.5 hover:shadow-lg"
     >
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="font-display text-2xl font-semibold">{visit.restaurant}</h3>
+          {sharedBy ? (
+            <p className="text-xs italic" style={{ color: "var(--ink-soft)" }}>Shared with you by {sharedBy}</p>
+          ) : null}
           <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" style={{ color: "var(--ink-soft)" }}>
             <span className="inline-flex items-center gap-1">
               <MapPin className="h-3.5 w-3.5" /> {visit.location}

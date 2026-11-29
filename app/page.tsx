@@ -1,9 +1,8 @@
-import { getVisits } from "@/lib/store"
+import { getVisits, getSharedVisits } from "@/lib/store"
 import { Masthead } from "@/components/masthead"
 import { VisitCard } from "@/components/visit-card"
 import { TrialBanner } from "@/components/trial-banner"
 import { TestingNotice } from "@/components/testing-notice"
-import { TeamsSection } from "@/components/teams-section"
 import { NTB_TIERS } from "@/types"
 import Link from "next/link"
 
@@ -19,12 +18,20 @@ export default async function HomePage() {
     loadError = true
   }
 
+  // Visits other people chose to share with me (none unless they did).
+  let sharedVisits: Awaited<ReturnType<typeof getSharedVisits>> = []
+  try {
+    sharedVisits = await getSharedVisits()
+  } catch {
+    sharedVisits = []
+  }
+
   const hiddenGems = visits.filter((v) => v.overallRating === "hidden-gem").length
   const totalRestaurants = new Set(visits.map((v) => v.restaurant)).size
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-10">
-      <Masthead showTeamsLink={false} />
+      <Masthead />
       <TestingNotice />
       <TrialBanner />
 
@@ -79,7 +86,16 @@ export default async function HomePage() {
         </>
       )}
 
-      <TeamsSection />
+      {sharedVisits.length > 0 ? (
+        <section className="mt-12">
+          <h2 className="font-display text-2xl font-semibold mb-6">Shared with you</h2>
+          <div className="space-y-5">
+            {sharedVisits.map((visit) => (
+              <VisitCard key={visit.id} visit={visit} href={`/shared/${visit.id}`} sharedBy={visit.ownerName} />
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <footer className="mt-16 border-t pt-6 text-xs" style={{ color: "var(--ink-soft)", borderColor: "var(--line)" }}>
         <p className="italic">

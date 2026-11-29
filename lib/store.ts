@@ -1,13 +1,12 @@
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { DiningVisit } from "@/types"
+import { DiningVisit, SharedVisit, UserSummary, VisitShare } from "@/types"
 
 const AUTH_REQUIRED = process.env.REQUIRE_AUTH === "true"
 
 interface VisitRow {
   id: string
   user_id: string | null
-  team_id: string | null
   restaurant: string
   location: string
   date: string
@@ -59,7 +58,6 @@ function rowToVisit(row: VisitRow): DiningVisit {
     criticRating: row.baldy_rating !== null ? Number(row.baldy_rating) : undefined,
     criticReviewUrl: row.baldy_review_url ?? undefined,
     criticName: row.critic_name ?? undefined,
-    teamId: row.team_id ?? null,
   }
 }
 
@@ -88,7 +86,6 @@ function visitToRow(visit: Omit<DiningVisit, "id">) {
     baldy_rating: visit.criticRating ?? null,
     baldy_review_url: visit.criticReviewUrl ?? null,
     critic_name: visit.criticName ?? null,
-    team_id: visit.teamId ?? null,
   }
 }
 
@@ -117,27 +114,11 @@ async function getClientAndUser() {
   return { supabase, user }
 }
 
-// Main personal timeline -- deliberately excludes any visit tagged to a
-// team. Team-tagged visits only ever show up on that team's own page
-// (see getTeamVisits below), so a visit logged for a team doesn't also
-// clutter the personal feed.
 export async function getVisits(): Promise<DiningVisit[]> {
   const { supabase, user } = await getClientAndUser()
-  let query = supabase.from("visits").select("*").is("team_id", null).order("date", { ascending: false })
+  let query = supabase.from("visits").select("*").order("date", { ascending: false })
   if (AUTH_REQUIRED && user) query = query.eq("user_id", user.id)
   const { data, error } = await query
-  if (error) throw new Error(error.message)
-  return (data as VisitRow[]).map(rowToVisit)
-}
-
-// Visits tagged to a specific team, for that team's page.
-export async function getTeamVisits(teamId: string): Promise<DiningVisit[]> {
-  const { supabase } = await getClientAndUser()
-  const { data, error } = await supabase
-    .from("visits")
-    .select("*")
-    .eq("team_id", teamId)
-    .order("date", { ascending: false })
   if (error) throw new Error(error.message)
   return (data as VisitRow[]).map(rowToVisit)
 }
@@ -183,4 +164,96 @@ export async function deleteVisit(id: string): Promise<boolean> {
   const { error } = await query
   if (error) throw new Error(error.message)
   return true
+}
+
+// ---------------------------------------------------------------------------
+// Sharing. Everything below uses the signed-in user's own client (never the
+// service-role client), so Row Level Security and the shared_visits view in
+// supabase/migrations/010_private_by_default_with_sharing.sql decide what is
+// visible. These functions only ask; the database enforces.
+// ---------------------------------------------------------------------------
+
+async function getUserClient() {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) throw new Error("Not authenticated")
+  return { supabase, user }
+}
+
+interface SharedVisitRow extends Omit<VisitRow, "user_id" | "private_notes"> {
+  owner_id: string
+  owner_name: string | null
+}
+
+// Visits other people have shared with me. Read-only; no private notes.
+export async function getSharedVisits(): Promise<SharedVisit[]> {
+  const { supabase } = await getUserClient()
+  const { data, error } = await supabase
+    .from("shared_visits")
+    .select("*")
+    .order("date", { ascending: false })
+  if (error) throw new Error(error.message)
+  return (data as SharedVisitRow[]).map(sharedRowToVisit)
+}
+
+export async function getSharedVisit(id: string): Promise<SharedVisit | undefined> {
+  const { supabase } = await getUserClient()
+  const { data, error } = await supabase.from("shared_visits").select("*").eq("id", id).maybeSingle()
+  if (error) throw new Error(error.message)
+  return data ? sharedRowToVisit(data as SharedVisitRow) : undefined
+}
+
+function sharedRowToVisit(row: SharedVisitRow): SharedVisit {
+  const visit = rowToVisit({ ...row, user_id: row.owner_id, private_notes: "" } as VisitRow)
+  return { ...visit, privateNotes: "", ownerId: row.owner_id, ownerName: row.owner_name ?? "Someone" }
+}
+
+// People I can share with (names only).
+export async function getShareTargets(): Promise<UserSummary[]> {
+  const { supabase } = await getUserClient()
+  const { data, error } = await supabase
+    .from("user_directory")
+    .select("id, display_name")
+    .order("display_name", { ascending: true })
+  if (error) throw new Error(error.message)
+  return (data as { id: string; display_name: string }[]).map((r) => ({ id: r.id, displayName: r.display_name }))
+}
+
+// Everything I currently share, with who it is shared with.
+export async function getMyShares(): Promise<VisitShare[]> {
+  const { supabase, user } = await getUserClient()
+  const [{ data, error }, people] = await Promise.all([
+    supabase
+      .from("visit_shares")
+      .select("id, grantee_id, visit_id, created_at")
+      .eq("owner_id", user.id)
+      .order("created_at", { ascending: false }),
+    getShareTargets(),
+  ])
+  if (error) throw new Error(error.message)
+  const names = new Map(people.map((p) => [p.id, p.displayName]))
+  return (data as { id: string; grantee_id: string; visit_id: string | null; created_at: string }[]).map((r) => ({
+    id: r.id,
+    granteeId: r.grantee_id,
+    granteeName: names.get(r.grantee_id) ?? "Unknown user",
+    visitId: r.visit_id,
+    createdAt: r.created_at,
+  }))
+}
+
+// visitId null = share all of my visits. Sharing twice is a no-op.
+export async function addShare(granteeId: string, visitId: string | null): Promise<void> {
+  const { supabase, user } = await getUserClient()
+  const { error } = await supabase
+    .from("visit_shares")
+    .insert({ owner_id: user.id, grantee_id: granteeId, visit_id: visitId })
+  if (error && error.code !== "23505") throw new Error(error.message)
+}
+
+export async function revokeShare(shareId: string): Promise<void> {
+  const { supabase, user } = await getUserClient()
+  const { error } = await supabase.from("visit_shares").delete().eq("id", shareId).eq("owner_id", user.id)
+  if (error) throw new Error(error.message)
 }

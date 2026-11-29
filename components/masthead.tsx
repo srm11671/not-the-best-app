@@ -3,15 +3,26 @@ import { LogoMark } from "@/components/logo-mark"
 import { LogoutButton } from "@/components/logout-button"
 import { createClient } from "@/lib/supabase/server"
 
-// The private dining timeline and the Teams area are meant to stay visually
-// separate. Pages on the private side (Timeline, NTB Rating, Log/Edit a Visit)
-// pass showTeamsLink={false} so "Teams" never appears in their nav -- Teams
-// only shows up once you're actually inside the Teams area.
-export async function Masthead({ showTeamsLink = true }: { showTeamsLink?: boolean } = {}) {
+export async function Masthead() {
   const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
+
+  // Users created by the admin have a placeholder email, so show their name.
+  // is_admin / display_name live on the user's own profile row, which RLS lets
+  // them read and which no user can edit.
+  let displayName: string | null = null
+  let isAdmin = false
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("display_name, is_admin")
+      .eq("user_id", user.id)
+      .maybeSingle()
+    displayName = profile?.display_name ?? null
+    isAdmin = !!profile?.is_admin
+  }
 
   return (
     <header className="border-b-2 border-[--ink] pb-4 mb-8">
@@ -29,9 +40,14 @@ export async function Masthead({ showTeamsLink = true }: { showTeamsLink?: boole
           <Link href="/rating" className="hover:text-[--rust] transition-colors">
             NTB Rating™
           </Link>
-          {showTeamsLink && (
-            <Link href="/teams" className="hover:text-[--rust] transition-colors">
-              Teams
+          {user && (
+            <Link href="/sharing" className="hover:text-[--rust] transition-colors">
+              Sharing
+            </Link>
+          )}
+          {isAdmin && (
+            <Link href="/admin" className="hover:text-[--rust] transition-colors">
+              Admin
             </Link>
           )}
           <Link
@@ -45,7 +61,7 @@ export async function Masthead({ showTeamsLink = true }: { showTeamsLink?: boole
       </div>
       {user && (
         <div className="mt-3 flex items-center justify-between text-xs stamp" style={{ color: "var(--ink-soft)" }}>
-          <span>Signed in as {user.email}</span>
+          <span>Signed in as {displayName ?? user.email}</span>
           <LogoutButton />
         </div>
       )}

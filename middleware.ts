@@ -2,7 +2,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
 // Routes that don't require a logged-in user at all.
-const PUBLIC_PATHS = ["/login", "/auth/callback"]
+const PUBLIC_PATHS = ["/login", "/auth/callback", "/api/login-code"]
 
 // Routes a logged-in user can reach even if their trial has expired
 // and they haven't paid -- the paywall itself, and the endpoints that

@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic"
 export default function RatingPage() {
   return (
     <div className="mx-auto max-w-3xl px-6 py-10">
-      <Masthead showTeamsLink={false} />
+      <Masthead />
 
       <h2 className="font-display text-3xl font-bold mb-2">The NTB Rating¢</h2>
       <p className="mb-8 italic text-lg" style={{ color: "var(--ink-soft)" }}>

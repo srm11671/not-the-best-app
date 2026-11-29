@@ -1,4 +1,5 @@
 import { LoginForm } from "@/components/login-form"
+import { CodeLoginForm } from "@/components/code-login-form"
 import { LogoMark } from "@/components/logo-mark"
 
 export const dynamic = "force-dynamic"
@@ -18,10 +19,16 @@ export default function LoginPage({
           MO&apos;S NOT THE BEST<span className="align-super text-base">®</span>
         </h1>
         <p className="text-sm text-center" style={{ color: "var(--ink-soft)" }}>
-          Sign in to start (or continue) your own personal dining timeline.
+          Enter the login code you were given to open your personal dining timeline.
         </p>
       </div>
-      <LoginForm next={next} />
+      <CodeLoginForm next={next} />
+      <details className="mt-6 text-sm" style={{ color: "var(--ink-soft)" }}>
+        <summary className="cursor-pointer text-center">Have an email account instead?</summary>
+        <div className="mt-3">
+          <LoginForm next={next} />
+        </div>
+      </details>
     </div>
   )
 }

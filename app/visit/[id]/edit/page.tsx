@@ -14,7 +14,7 @@ export default async function EditVisitPage({ params }: { params: { id: string }
   return (
     <>
       <div className="mx-auto max-w-3xl px-6 pt-10">
-        <Masthead showTeamsLink={false} />
+        <Masthead />
       </div>
       <NewVisitForm visitId={visit.id} initialData={visit} />
     </>

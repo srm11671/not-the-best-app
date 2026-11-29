@@ -101,122 +101,26 @@ export interface DiningVisit {
   criticName?: string
   criticRating?: number
   criticReviewUrl?: string
-  teamId?: string | null
 }
 
-export interface Team {
-  id: string
-  name: string
-  slug: string
-  // Only ever populated for the team owner. Everyone else gets undefined --
-  // codes must never be visible on any public/list response.
-  inviteCode?: string
-  fanCode?: string
-  visibility: "private" | "public"
-  createdBy: string | null
-  createdAt: string
-  memberCount?: number
-  isMember?: boolean
-  isAdmin?: boolean
-  isOwner?: boolean
+// A visit someone else shared with you. Read-only, and never includes the
+// owner's private notes (privateNotes is always empty here).
+export interface SharedVisit extends DiningVisit {
+  ownerId: string
+  ownerName: string
 }
 
-export interface TeamMember {
+// Name-only entry used to pick who to share with.
+export interface UserSummary {
   id: string
-  teamId: string
-  userId: string | null
   displayName: string
-  role: string
-  experience: string
-  isAdmin: boolean
-  joinedAt: string
 }
 
-export interface TeamFan {
+// One grant of access. visitId null means "all of my visits".
+export interface VisitShare {
   id: string
-  teamId: string
-  userId: string | null
-  displayName: string
-  redeemedAt: string
-}
-
-export interface VisitComment {
-  id: string
-  visitId: string
-  teamId: string
-  userId: string | null
-  displayName: string
-  body: string
-  createdAt: string
-}
-
-// A restaurant the team has visited -- created once by whichever member
-// logs it first. Other members add their OWN rating to this same entry
-// instead of creating a duplicate restaurant row.
-export interface TeamRestaurant {
-  id: string
-  teamId: string
-  restaurant: string
-  location: string
-  addedByMemberId: string | null
-  createdAt: string
-  ratings: TeamRestaurantRating[]
-}
-
-// One team member's individual rating of a shared team restaurant --
-// captures the exact same fields as a personal DiningVisit so logging
-// a team visit is the same experience as logging a personal one.
-export interface TeamRestaurantRating {
-  id: string
-  teamRestaurantId: string
-  teamId: string
-  memberId: string
-  memberDisplayName?: string
-  rating: NTBRating
-  summary: string
-  notes: string
-  foodItems: FoodItem[]
-  date: string
-  occasion: string
-  companions: string[]
-  serviceNotes: string[]
-  itemsConsidered: ConsideredItem[]
-  wantToTryNextTime: string[]
-  totalSpent: number
-  pricePerPerson: number
-  waitTimeMinutes: number
-  atmosphere: number
-  cleanliness: number
-  overallValue: number
-  photos: number
-  criticName?: string
-  criticRating?: number
-  criticReviewUrl?: string
-  createdAt: string
-  updatedAt: string
-}
-
-// A comment on the team itself, or on a specific member's profile.
-export interface TeamComment {
-  id: string
-  teamId: string
-  targetType: "team" | "member"
-  targetMemberId: string | null
-  userId: string | null
-  displayName: string
-  body: string
-  createdAt: string
-}
-
-// A fan's private rating of a restaurant -- never shared with the team.
-export interface FanPrivateRating {
-  id: string
-  teamId: string
-  fanId: string
-  userId: string | null
-  restaurant: string
-  location: string
-  rating: NTBRating
-  notes: string
+  granteeId: string
+  granteeName: string
+  visitId: string | null
   createdAt: string
 }
