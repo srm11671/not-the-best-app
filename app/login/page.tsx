@@ -1,4 +1,3 @@
-import { LoginForm } from "@/components/login-form"
 import { CodeLoginForm } from "@/components/code-login-form"
 import { LogoMark } from "@/components/logo-mark"
 
@@ -23,12 +22,6 @@ export default function LoginPage({
         </p>
       </div>
       <CodeLoginForm next={next} />
-      <details className="mt-6 text-sm" style={{ color: "var(--ink-soft)" }}>
-        <summary className="cursor-pointer text-center">Have an email account instead?</summary>
-        <div className="mt-3">
-          <LoginForm next={next} />
-        </div>
-      </details>
     </div>
   )
 }
