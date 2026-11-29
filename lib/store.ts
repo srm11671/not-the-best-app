@@ -1,8 +1,5 @@
 import { createClient } from "@/lib/supabase/server"
-import { createAdminClient } from "@/lib/supabase/admin"
 import { DiningVisit, SharedVisit, UserSummary, VisitShare } from "@/types"
-
-const AUTH_REQUIRED = process.env.REQUIRE_AUTH === "true"
 
 interface VisitRow {
   id: string
@@ -89,23 +86,10 @@ function visitToRow(visit: Omit<DiningVisit, "id">) {
   }
 }
 
-// Two modes, controlled by the REQUIRE_AUTH env var:
-//
-// - REQUIRE_AUTH=true: private mode. Uses the per-request client tied
-//   to the logged-in user's session. Combined with Row Level Security,
-//   a user can only ever read/write their own rows.
-//
-// - REQUIRE_AUTH unset/false: open mode. Everyone shares one pool of
-//   data. Uses the admin (service-role) client since there's no logged
-//   -in user to scope to, and skips user_id filtering entirely.
-//
-// Flip the env var later to switch back to private mode -- no code
-// changes needed.
-
+// Every request runs as the signed-in user, never as the service role, so the
+// database's row-level security decides what is visible. The user_id filters
+// below are a second layer, not the only one. There is no "open mode".
 async function getClientAndUser() {
-  if (!AUTH_REQUIRED) {
-    return { supabase: createAdminClient(), user: null as { id: string } | null }
-  }
   const supabase = await createClient()
   const {
     data: { user },
@@ -117,7 +101,7 @@ async function getClientAndUser() {
 export async function getVisits(): Promise<DiningVisit[]> {
   const { supabase, user } = await getClientAndUser()
   let query = supabase.from("visits").select("*").order("date", { ascending: false })
-  if (AUTH_REQUIRED && user) query = query.eq("user_id", user.id)
+  query = query.eq("user_id", user.id)
   const { data, error } = await query
   if (error) throw new Error(error.message)
   return (data as VisitRow[]).map(rowToVisit)
@@ -126,7 +110,7 @@ export async function getVisits(): Promise<DiningVisit[]> {
 export async function getVisit(id: string): Promise<DiningVisit | undefined> {
   const { supabase, user } = await getClientAndUser()
   let query = supabase.from("visits").select("*").eq("id", id)
-  if (AUTH_REQUIRED && user) query = query.eq("user_id", user.id)
+  query = query.eq("user_id", user.id)
   const { data, error } = await query.maybeSingle()
   if (error) throw new Error(error.message)
   return data ? rowToVisit(data as VisitRow) : undefined
@@ -137,7 +121,7 @@ export async function addVisit(visit: Omit<DiningVisit, "id">): Promise<DiningVi
   const id = crypto.randomUUID()
   const row = {
     id,
-    ...(AUTH_REQUIRED && user ? { user_id: user.id } : {}),
+    user_id: user.id,
     ...visitToRow(visit),
   }
   const { data, error } = await supabase.from("visits").insert(row).select("*").single()
@@ -151,7 +135,7 @@ export async function updateVisit(
 ): Promise<DiningVisit | undefined> {
   const { supabase, user } = await getClientAndUser()
   let query = supabase.from("visits").update(visitToRow(visit)).eq("id", id)
-  if (AUTH_REQUIRED && user) query = query.eq("user_id", user.id)
+  query = query.eq("user_id", user.id)
   const { data, error } = await query.select("*").maybeSingle()
   if (error) throw new Error(error.message)
   return data ? rowToVisit(data as VisitRow) : undefined
@@ -160,7 +144,7 @@ export async function updateVisit(
 export async function deleteVisit(id: string): Promise<boolean> {
   const { supabase, user } = await getClientAndUser()
   let query = supabase.from("visits").delete().eq("id", id)
-  if (AUTH_REQUIRED && user) query = query.eq("user_id", user.id)
+  query = query.eq("user_id", user.id)
   const { error } = await query
   if (error) throw new Error(error.message)
   return true
