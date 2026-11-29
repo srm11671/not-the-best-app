@@ -2,38 +2,9 @@ import { getVisits, getSharedVisits } from "@/lib/store"
 import { Masthead } from "@/components/masthead"
 import { VisitCard } from "@/components/visit-card"
 import { TrialBanner } from "@/components/trial-banner"
-import { NTB_TIERS, DiningVisit } from "@/types"
+import { NTB_TIERS } from "@/types"
+import { getExampleVisit } from "@/lib/example-visit"
 import Link from "next/link"
-
-// Shown only on an empty timeline, so a first-time visitor sees what a logged
-// visit looks like. It is not stored anywhere and is never part of anyone's data.
-const EXAMPLE_VISIT: DiningVisit = {
-  id: "example",
-  restaurant: "Corner Bistro (example)",
-  location: "Downtown",
-  date: new Date().toISOString().slice(0, 10),
-  occasion: "Dinner with friends",
-  companions: ["Jamie", "Priya"],
-  overallRating: "solid-choice",
-  summary:
-    "Great food and a warm room. The pasta was the star and service was friendly, though we waited a while for the check.",
-  serviceNotes: ["Seated right away", "Slow with the check"],
-  foodItems: [
-    { id: "ex-1", name: "Handmade pappardelle", rating: "hidden-gem", note: "Would order again", wouldOrderAgain: true },
-    { id: "ex-2", name: "Caesar salad", rating: "its-fine", note: "Nothing special", wouldOrderAgain: false },
-  ],
-  itemsConsidered: [],
-  itemsPassedOn: [],
-  wantToTryNextTime: ["Tiramisu"],
-  totalSpent: 96,
-  pricePerPerson: 32,
-  waitTimeMinutes: 10,
-  atmosphere: 8,
-  cleanliness: 9,
-  overallValue: 7,
-  privateNotes: "",
-  photos: 0,
-}
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -107,9 +78,9 @@ export default async function HomePage() {
               </div>
               <div>
                 <p className="mb-2 text-xs stamp" style={{ color: "var(--ink-soft)" }}>
-                  Here&apos;s an example of what a logged visit looks like. It goes away once you log your own.
+                  Here&apos;s an example of what a logged visit looks like. Click it to see the whole thing. It goes away once you log your own.
                 </p>
-                <VisitCard visit={EXAMPLE_VISIT} href="/visit/new" />
+                <VisitCard visit={getExampleVisit()} href="/example" />
               </div>
             </div>
           ) : (
